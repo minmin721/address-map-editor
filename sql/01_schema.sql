@@ -32,7 +32,7 @@ DROP TABLE IF EXISTS road_segments;
 CREATE TABLE road_segments (
     id              BIGSERIAL      PRIMARY KEY,                     -- 구간 고유번호
     road_name       VARCHAR(200)   NOT NULL,                        -- 도로명 (예: 통일로)
-    district_name   VARCHAR(100)   NOT NULL,                        -- 행정구역 (예: 서대문구 현저동)
+    district_name   VARCHAR(100)   NOT NULL,                        -- 행정구역 (시·구 단위, 예: 서울특별시 서대문구)
     assigned_worker VARCHAR(100),                                   -- 담당 작업자 (미배정이면 NULL)
     status          VARCHAR(20)    NOT NULL DEFAULT 'TODO',         -- 작업 상태
     review_comment  TEXT,                                           -- 검수 의견 (반려 사유 등)
@@ -97,7 +97,7 @@ CREATE INDEX idx_road_edit_history_created ON road_edit_history (created_at);
 INSERT INTO road_segments (road_name, district_name, assigned_worker, status, geom)
 VALUES (
     '독립문로',
-    '서대문구 천연동',
+    '서울특별시 서대문구',
     NULL,
     'TODO',
     ST_GeomFromText(
@@ -114,7 +114,7 @@ VALUES (
 INSERT INTO road_segments (road_name, district_name, assigned_worker, status, geom)
 VALUES (
     '통일로',
-    '서대문구 현저동',
+    '서울특별시 서대문구',
     '김현우',
     'IN_PROGRESS',
     ST_GeomFromText(
@@ -133,7 +133,7 @@ VALUES (
 INSERT INTO road_segments (road_name, district_name, assigned_worker, status, review_comment, geom)
 VALUES (
     '충정로',
-    '서대문구 충정로3가',
+    '서울특별시 서대문구',
     '이서연',
     'REVIEW_REQUESTED',
     '왕복 차도 경계를 각각 보정했습니다. 검수 부탁드립니다.',
@@ -160,7 +160,7 @@ VALUES (
 INSERT INTO road_segments (road_name, district_name, assigned_worker, status, review_comment, geom)
 VALUES (
     '천연동길',
-    '서대문구 천연동',
+    '서울특별시 서대문구',
     '박정민',
     'APPROVED',
     '배경지도와 대조 완료. 승인합니다.',

@@ -79,7 +79,7 @@
 | --- | --- | --- |
 | `id` | BIGSERIAL | 구간 고유번호 |
 | `road_name` | VARCHAR(200) | 도로명 (예: `통일로`) |
-| `district_name` | VARCHAR(100) | 행정구역 (예: `서대문구 현저동`) |
+| `district_name` | VARCHAR(100) | 행정구역 (시·구 단위, 예: `서울특별시 서대문구`) |
 | `assigned_worker` | VARCHAR(100) | 담당 작업자 (미배정이면 NULL) |
 | `status` | VARCHAR(20) | `TODO` / `IN_PROGRESS` / `REVIEW_REQUESTED` / `APPROVED` / `REJECTED` |
 | `review_comment` | TEXT | 검수 의견·반려 사유 |
@@ -267,7 +267,7 @@ curl "http://localhost:8080/api/roads?minLon=126.957&minLat=37.568&maxLon=126.96
       "properties": {
         "id": 1,
         "roadName": "독립문로",
-        "districtName": "서대문구 천연동",
+        "districtName": "서울특별시 서대문구",
         "assignedWorker": null,
         "status": "TODO",
         "reviewComment": null,
