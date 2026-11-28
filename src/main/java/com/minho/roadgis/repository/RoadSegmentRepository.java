@@ -44,7 +44,6 @@ public class RoadSegmentRepository {
                                          'districtName',   district_name,
                                          'assignedWorker', assigned_worker,
                                          'status',         status,
-                                         'reviewComment',  review_comment,
                                          'version',        version,
                                          'updatedAt',      updated_at
                                      )

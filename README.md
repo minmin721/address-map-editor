@@ -81,8 +81,7 @@
 | `road_name` | VARCHAR(200) | 도로명 (예: `통일로`) |
 | `district_name` | VARCHAR(100) | 행정구역 (시·구 단위, 예: `서울특별시 서대문구`) |
 | `assigned_worker` | VARCHAR(100) | 담당 작업자 (미배정이면 NULL) |
-| `status` | VARCHAR(20) | `TODO` / `IN_PROGRESS` / `REVIEW_REQUESTED` / `APPROVED` / `REJECTED` |
-| `review_comment` | TEXT | 검수 의견·반려 사유 |
+| `status` | VARCHAR(20) | `TODO` / `IN_PROGRESS` / `DONE` |
 | `geom` | **GEOMETRY(MultiPolygon, 4326)** | 도로 경계 **면** (경위도) |
 | `version` | BIGINT | 수정 횟수 — 동시 수정 충돌 방지(낙관적 락) |
 | `created_at` / `updated_at` | TIMESTAMP | 등록·수정 시각 |
@@ -120,10 +119,13 @@
 ### 3.4 작업 상태 흐름
 
 ```
-        TODO ──배정──▶ IN_PROGRESS ──검수요청──▶ REVIEW_REQUESTED ──승인──▶ APPROVED
-                          ▲                            │
-                          └──────── 반려 ◀─────────────┘        (REJECTED)
+        TODO ──배정──▶ IN_PROGRESS ──작업완료──▶ DONE
+          ▲                                    │
+          └──────────── 재작업 ◀──────────────┘
 ```
+
+상태는 세 단계뿐입니다. `TODO`(미정비) → `IN_PROGRESS`(작업중) → `DONE`(작업완료).
+재작업이 필요하면 `DONE`에서 `TODO`/`IN_PROGRESS`로 되돌립니다.
 
 ---
 
@@ -164,7 +166,7 @@ road-geometry-platform/
 2. 상단 **Query Tool**을 엽니다.
 3. 이 저장소의 `sql/01_schema.sql` 내용을 붙여넣고 **F5**(전체 실행).
 4. 마지막 두 개의 `SELECT` 결과로 확인합니다.
-   - (a) 도로 구간 4건 — `독립문로(TODO)`, `통일로(IN_PROGRESS)`, `충정로(REVIEW_REQUESTED)`, `천연동길(APPROVED)`
+   - (a) 도로 구간 4건 — `독립문로(TODO)`, `통일로(IN_PROGRESS)`, `충정로(DONE)`, `천연동길(DONE)`
    - (b) BBOX 안의 구간이 GeoJSON 텍스트로 나오는지
 
 > `sql/01_schema.sql`은 맨 위에서 테이블을 DROP 하고 다시 만들기 때문에 **몇 번 실행해도 같은 결과**가 됩니다.
@@ -224,7 +226,7 @@ mvnw.cmd spring-boot:run
 | `http://localhost:8080/api/health` | `"status": "UP"`, `postgisVersion`, `roadSegmentCount: 4` |
 | `http://localhost:8080/api/roads` | GeoJSON `FeatureCollection` |
 
-- 지도에서 면을 **클릭**하면 도로명·담당자·상태·검수 의견이 뜹니다.
+- 지도에서 면을 **클릭**하면 도로명·담당자·상태가 뜹니다.
 - 지도를 **확대/이동**하면 현재 화면 영역으로 `/api/roads`를 다시 호출합니다. (0.3초 디바운스)
 - `GeoServer WMS` 체크박스를 켜면 GeoServer가 그리는 같은 레이어를 겹쳐 볼 수 있습니다.
 
@@ -270,7 +272,6 @@ curl "http://localhost:8080/api/roads?minLon=126.957&minLat=37.568&maxLon=126.96
         "districtName": "서울특별시 서대문구",
         "assignedWorker": null,
         "status": "TODO",
-        "reviewComment": null,
         "version": 0,
         "updatedAt": "2026-11-28T18:00:00"
       }
@@ -306,7 +307,7 @@ DB가 꺼져 있으면 `503` 과 함께 `"status": "DOWN"`, 원인 메시지를 
 
 - 형상 **편집**(면 그리기·버텍스 이동)과 저장 API — `version` 컬럼으로 낙관적 락 적용 예정
 - 수정 이력 조회·되돌리기 화면
-- 상태 변경 / 검수(승인·반려) 워크플로 API와 화면
+- 상태 변경(작업 시작·완료) 워크플로 API와 화면
 - 작업자 로그인 (Spring Security)
 - 대용량 데이터에서 BBOX 조회 성능 측정 (`EXPLAIN ANALYZE`, GiST 인덱스 효과)
 - GeoServer 캐시·타일링 튜닝

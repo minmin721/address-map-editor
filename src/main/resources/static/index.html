@@ -9,9 +9,7 @@
         :root {
             --red: #e53935;
             --orange: #fb8c00;
-            --blue: #1e88e5;
             --green: #43a047;
-            --gray: #616161;
         }
 
         * { box-sizing: border-box; }
@@ -200,9 +198,7 @@
         <h2>작업 상태</h2>
         <div class="legend-row"><span class="swatch" style="background: var(--red)"></span>TODO (미정비)<span class="legend-count" id="countTODO"></span></div>
         <div class="legend-row"><span class="swatch" style="background: var(--orange)"></span>IN_PROGRESS (작업중)<span class="legend-count" id="countINPROGRESS"></span></div>
-        <div class="legend-row"><span class="swatch" style="background: var(--blue)"></span>REVIEW_REQUESTED (검수요청)<span class="legend-count" id="countREVIEWREQUESTED"></span></div>
-        <div class="legend-row"><span class="swatch" style="background: var(--green)"></span>APPROVED (승인)<span class="legend-count" id="countAPPROVED"></span></div>
-        <div class="legend-row"><span class="swatch" style="background: var(--gray)"></span>REJECTED (반려)<span class="legend-count" id="countREJECTED"></span></div>
+        <div class="legend-row"><span class="swatch" style="background: var(--green)"></span>DONE (작업완료)<span class="legend-count" id="countDONE"></span></div>
     </div>
 
     <div class="btn-row">
@@ -221,7 +217,6 @@
         <dt>상태</dt><dd id="popupStatus">-</dd>
         <dt>담당자</dt><dd id="popupWorker">-</dd>
         <dt>행정구역</dt><dd id="popupDistrict">-</dd>
-        <dt>검수 의견</dt><dd id="popupComment">-</dd>
         <dt>수정 횟수</dt><dd id="popupVersion">-</dd>
     </dl>
 </div>
@@ -240,17 +235,13 @@
 const STATUS_COLORS = {
     TODO:             '#e53935',   // 빨강
     IN_PROGRESS:      '#fb8c00',   // 주황
-    REVIEW_REQUESTED: '#1e88e5',   // 파랑
-    APPROVED:         '#43a047',   // 초록
-    REJECTED:         '#616161'    // 회색
+    DONE:             '#43a047'    // 초록
 };
 
 const STATUS_LABELS = {
     TODO: 'TODO (미정비)',
     IN_PROGRESS: 'IN_PROGRESS (작업중)',
-    REVIEW_REQUESTED: 'REVIEW_REQUESTED (검수요청)',
-    APPROVED: 'APPROVED (승인)',
-    REJECTED: 'REJECTED (반려)'
+    DONE: 'DONE (작업완료)'
 };
 
 /** "#e53935" → "rgba(229, 57, 53, 0.35)" : 면을 반투명하게 채우기 위해 */
@@ -328,9 +319,7 @@ function setStatus(message, kind) {
 const countEls = {
     TODO: document.getElementById('countTODO'),
     IN_PROGRESS: document.getElementById('countINPROGRESS'),
-    REVIEW_REQUESTED: document.getElementById('countREVIEWREQUESTED'),
-    APPROVED: document.getElementById('countAPPROVED'),
-    REJECTED: document.getElementById('countREJECTED')
+    DONE: document.getElementById('countDONE')
 };
 
 async function loadRoadsFromApi() {
@@ -358,7 +347,7 @@ async function loadRoadsFromApi() {
         EDIT_SOURCE.addFeatures(features);
 
         // 범례 옆에 상태별 건수 표시
-        const counts = { TODO: 0, IN_PROGRESS: 0, REVIEW_REQUESTED: 0, APPROVED: 0, REJECTED: 0 };
+        const counts = { TODO: 0, IN_PROGRESS: 0, DONE: 0 };
         features.forEach(function (f) {
             const s = f.get('status');
             if (counts[s] !== undefined) counts[s] += 1;
@@ -456,7 +445,6 @@ MAP.on('singleclick', function (evt) {
         '<span class="badge" style="background: ' + color + '">' + (STATUS_LABELS[status] || status || '-') + '</span>';
     document.getElementById('popupWorker').textContent = feature.get('assignedWorker') || '미배정';
     document.getElementById('popupDistrict').textContent = feature.get('districtName') || '-';
-    document.getElementById('popupComment').textContent = feature.get('reviewComment') || '-';
     const version = feature.get('version');
     document.getElementById('popupVersion').textContent = 'v' + (version === null || version === undefined ? 0 : version);
 

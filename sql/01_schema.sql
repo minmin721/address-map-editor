@@ -35,20 +35,19 @@ CREATE TABLE road_segments (
     district_name   VARCHAR(100)   NOT NULL,                        -- 행정구역 (시·구 단위, 예: 서울특별시 서대문구)
     assigned_worker VARCHAR(100),                                   -- 담당 작업자 (미배정이면 NULL)
     status          VARCHAR(20)    NOT NULL DEFAULT 'TODO',         -- 작업 상태
-    review_comment  TEXT,                                           -- 검수 의견 (반려 사유 등)
     geom            GEOMETRY(MultiPolygon, 4326) NOT NULL,          -- 도로 경계면 (경위도)
     version         BIGINT         NOT NULL DEFAULT 0,              -- 수정 횟수 (동시 수정 충돌 방지용)
     created_at      TIMESTAMP      NOT NULL DEFAULT now(),          -- 등록 시각
     updated_at      TIMESTAMP      NOT NULL DEFAULT now(),          -- 마지막 수정 시각
 
-    -- 상태는 아래 5가지 값만 허용합니다. (오타로 엉뚱한 상태가 들어가는 것을 DB가 막아 줌)
+    -- 상태는 아래 3가지 값만 허용합니다. (오타로 엉뚱한 상태가 들어가는 것을 DB가 막아 줌)
     CONSTRAINT ck_road_segments_status CHECK (
-        status IN ('TODO', 'IN_PROGRESS', 'REVIEW_REQUESTED', 'APPROVED', 'REJECTED')
+        status IN ('TODO', 'IN_PROGRESS', 'DONE')
     )
 );
 
 COMMENT ON TABLE  road_segments IS '정비 대상 도로 구간. 도로 한 구간을 면(MultiPolygon)으로 저장한다.';
-COMMENT ON COLUMN road_segments.status IS 'TODO(미정비) / IN_PROGRESS(작업중) / REVIEW_REQUESTED(검수요청) / APPROVED(승인) / REJECTED(반려)';
+COMMENT ON COLUMN road_segments.status IS 'TODO(미정비) / IN_PROGRESS(작업중) / DONE(작업완료)';
 COMMENT ON COLUMN road_segments.version IS '낙관적 락(optimistic lock)용. 수정할 때 WHERE version = ? 로 비교해 덮어쓰기 사고를 막는다.';
 
 -- 지도 조회가 빨라지도록 공간 인덱스(GiST)를 만듭니다.
@@ -127,16 +126,15 @@ VALUES (
         )))', 4326)
 );
 
--- (3) REVIEW_REQUESTED : 충정로 일부
+-- (3) DONE : 충정로 일부 — 작업을 마친 구간
 --     중앙분리대 때문에 차도가 두 면으로 나뉜 구간 → MultiPolygon의 두 번째 파트
 --     (MULTIPOLYGON((( ... )), (( ... )))  ← 괄호 한 겹이 폴리곤 하나)
-INSERT INTO road_segments (road_name, district_name, assigned_worker, status, review_comment, geom)
+INSERT INTO road_segments (road_name, district_name, assigned_worker, status, geom)
 VALUES (
     '충정로',
     '서울특별시 서대문구',
     '이서연',
-    'REVIEW_REQUESTED',
-    '왕복 차도 경계를 각각 보정했습니다. 검수 부탁드립니다.',
+    'DONE',
     ST_GeomFromText(
         'MULTIPOLYGON(
             ((
@@ -156,14 +154,13 @@ VALUES (
         )', 4326)
 );
 
--- (4) APPROVED : 천연동길 일부 — 검수 통과한 구간
-INSERT INTO road_segments (road_name, district_name, assigned_worker, status, review_comment, geom)
+-- (4) DONE : 천연동길 일부 — 작업을 마친 구간
+INSERT INTO road_segments (road_name, district_name, assigned_worker, status, geom)
 VALUES (
     '천연동길',
     '서울특별시 서대문구',
     '박정민',
-    'APPROVED',
-    '배경지도와 대조 완료. 승인합니다.',
+    'DONE',
     ST_GeomFromText(
         'MULTIPOLYGON(((
             126.961000 37.571680,
@@ -196,14 +193,14 @@ SELECT id,
 FROM road_segments
 WHERE road_name = '천연동길';
 
--- 충정로 : 검수 요청으로 상태를 바꾼 기록 (형상 변경 없음 → before_geom = after_geom)
+-- 충정로 : 작업 완료로 상태를 바꾼 기록 (형상 변경 없음 → before_geom = after_geom)
 INSERT INTO road_edit_history (road_segment_id, editor_name, before_geom, after_geom, action_type, note)
 SELECT id,
        '이서연',
        geom,
        geom,
        'STATUS_CHANGE',
-       'IN_PROGRESS → REVIEW_REQUESTED (검수 요청)'
+       'IN_PROGRESS → DONE (작업 완료)'
 FROM road_segments
 WHERE road_name = '충정로';
 
