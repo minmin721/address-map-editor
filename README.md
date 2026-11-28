@@ -11,6 +11,14 @@
 | 백엔드 | **Spring Boot 3.5** (Java 17, JdbcTemplate + PostGIS SQL) |
 | 프론트엔드 | **OpenLayers 10** (정적 HTML 1장, 빌드 도구 없음) |
 
+### 설계 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [docs/SPEC.md](docs/SPEC.md) | 요구사항 명세서 — 배경·목표, 역할, 기능 요구사항(FR-01~FR-09), 비기능 요구사항, Step 1~3 단계 |
+| [docs/USE_CASE.md](docs/USE_CASE.md) | 유스케이스 명세서 — 액터, 유스케이스 다이어그램, UC-01~UC-05 상세 시나리오 |
+| [docs/ERD.md](docs/ERD.md) | ER 다이어그램 — 테이블·컬럼·제약, 인덱스 전략(GiST vs B-Tree), 주요 질의 |
+
 ---
 
 ## 1. 왜 만드는가
@@ -135,6 +143,10 @@
 road-geometry-platform/
 ├─ pom.xml                       # Spring Boot 3.5 / Java 17
 ├─ mvnw, mvnw.cmd, .mvn/         # Maven Wrapper (Maven 설치 없이 빌드 가능)
+├─ docs/                         # 설계 문서 (Mermaid 다이어그램 포함)
+│  ├─ SPEC.md                    # 요구사항 명세서
+│  ├─ USE_CASE.md                # 유스케이스 명세서
+│  └─ ERD.md                     # ER 다이어그램 · 인덱스 전략
 ├─ sql/
 │  └─ 01_schema.sql              # 테이블 + 인덱스 + 샘플 데이터 + 확인 쿼리
 ├─ src/main/java/com/minho/roadgis/
