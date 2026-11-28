@@ -1,44 +1,43 @@
 # ER 다이어그램 (ERD)
 
-> 오픈소스 웹 GIS 도로 형상 정비 플랫폼 · PostgreSQL 17 + PostGIS 3.7 (`gis_db`)
-> 이 다이어그램은 [`sql/01_schema.sql`](../sql/01_schema.sql)의 DDL과 1:1로 일치합니다.
-
 ```mermaid
 erDiagram
-    road_segments ||--o{ road_edit_history : "1개 구간에 여러 수정 이력 (ON DELETE CASCADE)"
+    workers ||--o{ districts : "담당"
+    districts ||--o{ road_segments : "포함"
+    workers ||--o{ road_segments : "수정"
+    road_segments }o--o{ road_centerlines : "정합성 판정"
 
-    road_segments {
-        bigserial id PK "구간 고유번호"
-        varchar road_name "VARCHAR(200) 도로명, NOT NULL"
-        varchar district_name "VARCHAR(100) 행정구역 시·구, NOT NULL"
-        varchar assigned_worker "VARCHAR(100) 담당 작업자, NULL이면 미배정"
-        varchar status "VARCHAR(20) TODO / IN_PROGRESS / DONE, 기본 TODO"
-        geometry geom "MultiPolygon, SRID 4326, NOT NULL"
-        bigint version "수정 횟수(낙관적 락용), 기본 0"
-        timestamp created_at "등록 시각, 기본 now()"
-        timestamp updated_at "마지막 수정 시각, 기본 now()"
+    workers {
+        bigserial id PK
+        varchar name "작업자명"
+        varchar role "WORKER / REVIEWER"
     }
-
-    road_edit_history {
-        bigserial id PK "이력 고유번호"
-        bigint road_segment_id FK "road_segments.id, NOT NULL, ON DELETE CASCADE"
-        varchar editor_name "VARCHAR(100) 수정한 작업자, NOT NULL"
-        geometry before_geom "수정 전 형상, 최초 등록이면 NULL"
-        geometry after_geom "수정 후 형상"
-        varchar action_type "VARCHAR(20) SHAPE_EDIT / STATUS_CHANGE / REVIEW, NOT NULL"
-        text note "메모 (선택)"
-        timestamp created_at "기록 시각, 기본 now()"
+    districts {
+        bigserial id PK
+        varchar name "시군구명"
+        bigint worker_id FK
+    }
+    road_segments {
+        bigserial id PK
+        varchar road_name "도로명"
+        bigint district_id FK
+        bigint worker_id FK "담당 작업자"
+        varchar status "TODO / IN_PROGRESS / DONE"
+        geometry geom "MultiPolygon, SRID 4326"
+        bigint version "낙관적 락"
+        timestamp updated_at
+    }
+    road_centerlines {
+        bigserial id PK
+        varchar road_name "도로명"
+        geometry geom "LineString, SRID 4326"
+        bigint district_id FK
     }
 ```
 
-## 테이블 역할
-
 | 테이블 | 역할 |
 | --- | --- |
-| `road_segments` | 정비 대상 도로 구간 한 건. 도로 경계면(`MultiPolygon`, SRID 4326)과 도로명·행정구역·담당자·작업 상태(`TODO` → `IN_PROGRESS` → `DONE`)를 가진다. |
-| `road_edit_history` | 구간에 딸린 변경 이력. 누가·언제·어떤 작업(`SHAPE_EDIT` / `STATUS_CHANGE` / `REVIEW`)을 했는지 Before/After 형상 스냅샷과 메모로 남긴다. |
-
-## 관계
-
-- `road_segments` **1 : N** `road_edit_history` — 한 구간에 여러 이력이 쌓이고, 구간이 삭제되면 이력도 함께 삭제된다(`ON DELETE CASCADE`).
-- `version`은 수정 시 `WHERE version = ?`로 비교하는 낙관적 락(동시 수정 충돌 방지)용이다.
+| `workers` | 작업자·검수자. `role`로 작업자(`WORKER`)와 검수자(`REVIEWER`)를 구분한다. |
+| `districts` | 작업구역(시·군·구). 담당 작업자 한 명이 여러 구역을 맡는다. |
+| `road_segments` | 정비 대상 실폭도로(면). `MultiPolygon` 형상, 작업 상태(`TODO`→`IN_PROGRESS`→`DONE`), 낙관적 락용 `version`을 가진다. |
+| `road_centerlines` | 도로구간(선, `LineString`). 정비 대상이 아니라 실폭도로와의 정합성 판정 기준으로 참조한다. |

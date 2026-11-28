@@ -23,9 +23,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 
 -- 1) 기존 테이블 정리 ---------------------------------------------------------
---    자식 테이블(이력)부터 지워야 외래키에 걸리지 않습니다.
-DROP TABLE IF EXISTS road_edit_history;
-DROP TABLE IF EXISTS road_segments;
+DROP TABLE IF EXISTS road_segments CASCADE;
 
 
 -- 2) road_segments : 정비 대상 도로 구간(면) ---------------------------------
@@ -60,34 +58,8 @@ CREATE INDEX idx_road_segments_status ON road_segments (status);
 CREATE INDEX idx_road_segments_worker ON road_segments (assigned_worker);
 
 
--- 3) road_edit_history : 형상 수정 이력(Before / After) ----------------------
---    "누가, 언제, 무엇을, 어떻게 바꿨는지"를 남깁니다.
---    정비 업무에서 실수를 되돌리고 검수 근거를 남기는 핵심 테이블입니다.
-CREATE TABLE road_edit_history (
-    id              BIGSERIAL      PRIMARY KEY,
-    road_segment_id BIGINT         NOT NULL
-                    REFERENCES road_segments(id) ON DELETE CASCADE, -- 구간이 지워지면 이력도 함께 삭제
-    editor_name     VARCHAR(100)   NOT NULL,                        -- 수정한 작업자 이름
-    before_geom     GEOMETRY(MultiPolygon, 4326),                   -- 수정 전 형상 (최초 등록이면 NULL)
-    after_geom      GEOMETRY(MultiPolygon, 4326),                   -- 수정 후 형상
-    action_type     VARCHAR(20)    NOT NULL,                        -- 어떤 종류의 변경인지
-    note            TEXT,                                           -- 메모 (예: "배경지도 대조 후 서쪽 경계 보정")
-    created_at      TIMESTAMP      NOT NULL DEFAULT now(),
-
-    CONSTRAINT ck_road_edit_history_action CHECK (
-        action_type IN ('SHAPE_EDIT', 'STATUS_CHANGE', 'REVIEW')
-    )
-);
-
-COMMENT ON TABLE  road_edit_history IS '도로 형상/상태 변경 이력. Before/After 형상을 그대로 보관한다.';
-COMMENT ON COLUMN road_edit_history.action_type IS 'SHAPE_EDIT(형상 수정) / STATUS_CHANGE(상태 변경) / REVIEW(검수 의견)';
-
-CREATE INDEX idx_road_edit_history_segment ON road_edit_history (road_segment_id);
-CREATE INDEX idx_road_edit_history_created ON road_edit_history (created_at);
-
-
 -- ============================================================================
---  4) 샘플 데이터 : 서울 서대문구 독립문·천연동·충정로 부근
+--  3) 샘플 데이터 : 서울 서대문구 독립문·천연동·충정로 부근
 --     (대략 126.957~126.963E, 37.568~37.575N 범위 안의 좌표)
 --     실제 지적도 형상이 아니라, 지도에서 눈으로 확인하기 위한 "샘플 면"입니다.
 -- ============================================================================
@@ -172,41 +144,8 @@ VALUES (
 );
 
 
--- 5) 샘플 수정 이력 ------------------------------------------------------------
---    (도로명으로 구간을 찾아 넣습니다. id를 직접 적지 않아도 됩니다.)
-
--- 천연동길 : "수정 전(조금 좁았던 면)" → "지금 형상" 으로 형상을 고친 기록
-INSERT INTO road_edit_history (road_segment_id, editor_name, before_geom, after_geom, action_type, note)
-SELECT id,
-       '박정민',
-       ST_GeomFromText(
-           'MULTIPOLYGON(((
-               126.961000 37.571700,
-               126.961980 37.571740,
-               126.961980 37.571800,
-               126.961000 37.571760,
-               126.961000 37.571700
-           )))', 4326),
-       geom,
-       'SHAPE_EDIT',
-       '배경지도 대조 후 도로 남쪽 경계를 약 4m 넓힘'
-FROM road_segments
-WHERE road_name = '천연동길';
-
--- 충정로 : 작업 완료로 상태를 바꾼 기록 (형상 변경 없음 → before_geom = after_geom)
-INSERT INTO road_edit_history (road_segment_id, editor_name, before_geom, after_geom, action_type, note)
-SELECT id,
-       '이서연',
-       geom,
-       geom,
-       'STATUS_CHANGE',
-       'IN_PROGRESS → DONE (작업 완료)'
-FROM road_segments
-WHERE road_name = '충정로';
-
-
 -- ============================================================================
---  6) 확인용 조회 (실행 결과 창에서 눈으로 보세요)
+--  4) 확인용 조회 (실행 결과 창에서 눈으로 보세요)
 -- ============================================================================
 
 -- (a) 구간 목록 + 좌표 범위 + 면적
