@@ -1,0 +1,42 @@
+# ── 빌드 산출물 ────────────────────────────────────────────────
+target/
+build/
+out/
+bin/
+!.mvn/wrapper/maven-wrapper.properties
+
+# ── IntelliJ IDEA ─────────────────────────────────────────────
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# ── Eclipse / VS Code (혹시 쓸 경우) ──────────────────────────
+.classpath
+.project
+.settings/
+.vscode/
+
+# ── Gradle (나중에 옮길 경우) ─────────────────────────────────
+.gradle/
+gradle-app.setting
+
+# ── OS / 편집기 부산물 ────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# ── 로그 ──────────────────────────────────────────────────────
+logs/
+*.log
+
+# ── 개인 설정 / 비밀값 ────────────────────────────────────────
+#   application.yml 에는 기본값(postgres)만 있고, 실제 비밀번호는 DB_PASSWORD 환경변수로
+#   넘기는 것을 권장합니다. 아래 파일은 커밋하지 않습니다.
+.env
+application-local.yml
+application-local.yaml
+application-secret.yml
+application-secret.yaml

@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: road-geometry-platform
+
+  datasource:
+    # ────────────────────────────────────────────────────────────────────
+    #  로컬 PostgreSQL 접속 정보
+    #   · pgAdmin에서 만든 DB 이름이 gis_db 가 아니면 아래 url만 고치면 됩니다.
+    #   · 비밀번호는 두 가지 방법 중 하나로 넣으세요.
+    #       1) 아래 password 의 기본값(postgres)을 본인 비번으로 바꾼다.
+    #          예)  password: 내비밀번호
+    #       2) 환경변수로 넘긴다. (IntelliJ Run Configuration → Environment variables)
+    #          DB_PASSWORD=내비밀번호
+    #    2번 방식을 쓰면 비밀번호가 GitHub에 올라가지 않습니다. (권장)
+    # ────────────────────────────────────────────────────────────────────
+    url: jdbc:postgresql://localhost:5432/gis_db
+    username: postgres
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+    # 커넥션 풀(HikariCP)은 기본값으로 충분합니다. 필요하면 아래 주석을 풀어 조정하세요.
+    # hikari:
+    #   maximum-pool-size: 5
+
+  # 정적 파일(index.html)은 classpath:/static/ 에서 자동으로 서빙됩니다.
+  web:
+    resources:
+      cache:
+        period: 0   # 개발 중에는 브라우저 캐시를 쓰지 않습니다.
+
+logging:
+  level:
+    # 우리 코드가 실행하는 SQL을 로그로 보고 싶으면 DEBUG로 두세요.
+    com.minho.roadgis: DEBUG
+    org.springframework.jdbc.core.JdbcTemplate: DEBUG
