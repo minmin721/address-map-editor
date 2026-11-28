@@ -16,7 +16,7 @@
 -- ============================================================================
 
 -- 0) PostGIS 확장 -------------------------------------------------------------
---    gis_db에 아직 postgis 확장이 없으면 만들어 줍니다. (이미 있으면 아무 일도 안 함)
+--    gis_db에 아직 postgis 확장이 없으면 만들어 줍니다.
 --    "extension postgis is not available" 오류가 나면 PostGIS 설치가 안 된 것이므로
 --    Application Stack Builder로 PostGIS 3.x를 추가 설치해야 합니다.
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -53,7 +53,6 @@ COMMENT ON COLUMN road_segments.version IS '낙관적 락(optimistic lock)용. �
 -- 지도 조회가 빨라지도록 공간 인덱스(GiST)를 만듭니다.
 -- ST_Intersects(geom, 화면영역) 같은 질의가 인덱스를 타게 됩니다.
 CREATE INDEX idx_road_segments_geom ON road_segments USING GIST (geom);
-
 -- 상태별 필터(작업 목록 화면)용 일반 인덱스
 CREATE INDEX idx_road_segments_status ON road_segments (status);
 -- 담당자별 작업 목록용
