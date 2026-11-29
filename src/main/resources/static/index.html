@@ -260,6 +260,14 @@ const RELATION_LABELS = {
     ADJACENT: '인접'
 };
 
+// 도로 종류 1~4 (숫자가 클수록 좁은 길)
+const ROAD_TYPE_LABELS = {
+    1: '대로',
+    2: '중로',
+    3: '소로',
+    4: '골목길'
+};
+
 // 면 채움 진하기. 기본은 불투명이고, "면 반투명"을 켜면 배경이 비친다.
 let FILL_ALPHA = 1;
 
@@ -275,6 +283,13 @@ function withAlpha(hex, alpha) {
 function relationText(value) {
     if (!value) return '-';
     return RELATION_LABELS[value] || value;
+}
+
+/** 도로 종류(1~4)를 "2 (중로)"처럼 사람이 읽는 말로. 속성 일치 전에는 미지정 */
+function roadTypeText(value) {
+    const type = Number(value);
+    if (!type) return '미지정';
+    return type + ' (' + (ROAD_TYPE_LABELS[type] || '기타') + ')';
 }
 
 /** 피처의 walk 값에 따라 면 스타일을 만든다. */
@@ -547,7 +562,8 @@ function showPolygonPopup(feature) {
         popupRow('담당자', escapeHtml(feature.get('assignedWorker') || '미배정')) +
         popupRow('행정구역', escapeHtml(feature.get('districtName'))) +
         popupRow('정비대상', feature.get('isTarget') ? '대상' : '대상 외') +
-        popupRow('도로구간 키', escapeHtml(feature.get('matchKey') || '미지정')) +
+        popupRow('도로 종류', roadTypeText(feature.get('roadType'))) +
+        popupRow('도로 고유 번호', escapeHtml(feature.get('roadNo') || '미지정')) +
         popupRow('작업자 선택', picked ? relationText(picked) : '미선택') +
         popupRow('시스템 참고', relationText(feature.get('relationHint'))) +
         popupRow('수정 횟수', 'v' + (Number(feature.get('version')) || 0));
@@ -558,7 +574,8 @@ function showCenterlinePopup(feature) {
     popupBodyEl.innerHTML =
         popupRow('구분', '도로구간(선)') +
         popupRow('행정구역', escapeHtml(feature.get('districtName'))) +
-        popupRow('도로구간 키', escapeHtml(feature.get('matchKey') || '미지정'));
+        popupRow('도로 종류', roadTypeText(feature.get('roadType'))) +
+        popupRow('도로 고유 번호', escapeHtml(feature.get('roadNo') || '미지정'));
 }
 
 document.getElementById('popupClose').addEventListener('click', hidePopup);

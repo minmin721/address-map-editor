@@ -110,7 +110,8 @@ ArcMap·QGIS의 왼쪽 레이어 패널(TOC)처럼, 화면 **왼쪽 패널에서
 | `assigned_worker` | VARCHAR(100) | 담당 작업자 (미배정이면 NULL) |
 | `walk` | SMALLINT | 작업 상태: **`0` 미완료 / `1` 완료** |
 | `is_target` | BOOLEAN | **정비대상 여부.** `false`인 면은 조회 API에서 제외 |
-| `match_key` | VARCHAR(100) | **도로구간(선)과의 속성 일치 키** |
+| `road_type` | SMALLINT | **도로 종류** — `1` 대로 / `2` 중로 / `3` 소로 / `4` 골목길 (숫자가 클수록 좁은 길). 속성 일치 전에는 NULL |
+| `road_no` | VARCHAR(50) | **도로 고유 번호** — 같은 도로의 구간·면은 같은 값. 속성 일치 전에는 NULL |
 | `overlap_type` | VARCHAR(20) | 도로구간과의 관계 중 **작업자가 고른 값**: `OVERLAY`(중첩) / `ADJACENT`(인접) |
 | `geom` | **GEOMETRY(Polygon, 4326)** | 도로 경계 **면** (경위도, 단일 면) |
 | `version` | BIGINT | 수정 횟수 — 동시 수정 충돌 방지(낙관적 락) |
@@ -118,7 +119,7 @@ ArcMap·QGIS의 왼쪽 레이어 패널(TOC)처럼, 화면 **왼쪽 패널에서
 
 인덱스
 - `idx_road_polygons_geom` — **GiST**. `ST_Intersects(geom, 화면영역)` 질의가 인덱스를 타게 함
-- `idx_road_polygons_walk`, `idx_road_polygons_worker`, `idx_road_polygons_target`, `idx_road_polygons_match_key` — 목록 필터·짝 조회용
+- `idx_road_polygons_walk`, `idx_road_polygons_worker`, `idx_road_polygons_target`, `idx_road_polygons_road` — 목록 필터·도로 속성 짝 조회용
 
 ### 3.2 `road_centerlines` — 도로구간(선), 참고 레이어
 
@@ -127,11 +128,13 @@ ArcMap·QGIS의 왼쪽 레이어 패널(TOC)처럼, 화면 **왼쪽 패널에서
 | `id` | BIGSERIAL | 선 고유번호 |
 | `road_name` | VARCHAR(200) | 도로명 |
 | `district_name` | VARCHAR(100) | 행정구역 (시·구 단위) |
-| `match_key` | VARCHAR(100) | 실폭도로(면)와의 속성 일치 키 |
+| `road_type` | SMALLINT | 도로 종류 — `1` 대로 / `2` 중로 / `3` 소로 / `4` 골목길 |
+| `road_no` | VARCHAR(50) | 도로 고유 번호 |
 | `geom` | **GEOMETRY(LineString, 4326)** | 도로 중심선 (경위도) |
 | `created_at` | TIMESTAMP | 등록 시각 |
 
-정비 대상이 아니라, 면과 짝이 맞는지 눈으로 대조하는 기준입니다. 면과 선은 **`match_key`** 로 짝을 짓습니다(작업 최초 1:1, 분할된 조각은 같은 키를 이어받고 작업자가 다시 맞춤).
+정비 대상이 아니라, 면과 짝이 맞는지 눈으로 대조하는 기준입니다. 두 테이블은 **`road_type`·`road_no`** 로 짝을 짓습니다.
+도로 속성은 이 선 쪽이 가지고 있고, 작업 처음에 실폭도로(면)가 그 두 값을 **물려받습니다**. 같은 도로에는 선이 여럿일 수 있으므로(중앙분리대를 둔 북측·남측 차도) 면 한 건이 같은 도로 번호의 선 여러 개와 대조됩니다.
 
 ### 3.3 왜 선(LineString)이 아니라 면(Polygon)인가
 
@@ -147,7 +150,7 @@ ArcMap·QGIS의 왼쪽 레이어 패널(TOC)처럼, 화면 **왼쪽 패널에서
 
 ### 3.4 도로구간과의 관계
 
-- 시스템은 `ST_Contains(면, 선)`으로 **참고 결과**를 계산해 보여 줍니다. 선이 면 안에 들어 있으면 `중첩`, 선이 없거나 선의 끝부분이 면 밖으로 벗어나면 `인접`입니다.
+- 시스템은 같은 도로 속성(`road_type`·`road_no`)의 도로구간(선)에 `ST_Contains(면, 선)`을 물어 **참고 결과**를 계산해 보여 줍니다. 선이 면 안에 들어 있으면 `중첩`, 같은 도로의 선이 없거나 선의 끝부분이 면 밖으로 벗어나면 `인접`입니다.
 - 이 값은 참고일 뿐이고, **작업자가 팝업에서 중첩/인접을 직접 골라** `overlap_type`에 남깁니다. 시스템이 값을 덮어쓰지 않습니다.
 
 ### 3.5 작업 상태 흐름
@@ -204,9 +207,9 @@ road-geometry-platform/
 2. 상단 **Query Tool**을 엽니다.
 3. 이 저장소의 `sql/01_schema.sql` 내용을 붙여넣고 **F5**(전체 실행).
 4. 마지막 `SELECT` 결과로 확인합니다.
-   - (a) 실폭도로 6건 — 정비대상 5건 + 대상 외 1건, `walk`·`is_target`·`match_key`·`overlap_type` 값 포함
+   - (a) 실폭도로 6건 — 정비대상 5건 + 대상 외 1건, `walk`·`is_target`·`road_type`·`road_no`·`overlap_type` 값 포함
    - (b) 도로구간(선) 5건
-   - (c) 면–선 짝과 시스템 참고 결과(`hint`)·거리(m)
+   - (c) 면–선 짝과 시스템 참고 결과(`hint`)·가장 가까운 거리(m)
    - (d) 화면 영역(BBOX) 안의 정비대상 면이 GeoJSON 텍스트로 나오는지
 
 > `sql/01_schema.sql`은 맨 위에서 테이블을 DROP 하고 다시 만들기 때문에 **몇 번 실행해도 같은 결과**가 됩니다.
@@ -266,8 +269,8 @@ mvnw.cmd spring-boot:run
 | `http://localhost:8080/api/health` | `"status": "UP"`, `postgisVersion`, `roadPolygonCount: 5`, `centerlineCount: 5` |
 | `http://localhost:8080/api/centerlines` | 도로구간(선) GeoJSON `FeatureCollection` |
 
-- 지도에서 면을 **클릭**하면 도로명·담당자·상태·정비대상·도로구간 키·관계가 뜹니다.
-- 도로구간(선)을 **클릭**하면 도로명·행정구역·`match_key`가 뜹니다.
+- 지도에서 면을 **클릭**하면 도로명·담당자·상태·정비대상·도로 종류·도로 고유 번호·관계가 뜹니다.
+- 도로구간(선)을 **클릭**하면 도로명·행정구역·도로 종류·`road_no`가 뜹니다.
 - 지도를 **확대/이동**하면 현재 화면 영역으로 다시 호출합니다. (0.3초 디바운스)
 - 왼쪽 **레이어 패널**에서 레이어별 체크박스를 켜고 끕니다. `GeoServer WMS`를 켜면 GeoServer가 그리는 같은 레이어를 겹쳐 볼 수 있습니다.
 - 왼쪽 **작업 상태 · 색상**에서 미완료·완료 색을 바꾸면 지도와 범례에 바로 반영됩니다.
@@ -316,7 +319,8 @@ curl "http://localhost:8080/api/roads?minLon=126.957&minLat=37.568&maxLon=126.96
         "assignedWorker": null,
         "walk": 0,
         "isTarget": true,
-        "matchKey": "DMR-01",
+        "roadType": 3,
+        "roadNo": "111700000002",
         "overlapType": null,
         "relationHint": "OVERLAY",
         "version": 0,
@@ -333,11 +337,13 @@ curl "http://localhost:8080/api/roads?minLon=126.957&minLat=37.568&maxLon=126.96
 SELECT json_build_object(
            'type', 'Feature',
            'geometry', ST_AsGeoJSON(p.geom)::json,
-           'properties', json_build_object('roadName', p.road_name, 'walk', p.walk, ...,
-               'relationHint', CASE WHEN ST_Contains(p.geom, c.geom) THEN 'OVERLAY' ELSE 'ADJACENT' END)
+           'properties', json_build_object('roadName', p.road_name, 'walk', p.walk, 'roadType', p.road_type, 'roadNo', p.road_no, ...,
+               'relationHint', CASE WHEN EXISTS (
+                       SELECT 1 FROM road_centerlines c
+                        WHERE c.road_type = p.road_type AND c.road_no = p.road_no
+                          AND ST_Contains(p.geom, c.geom)) THEN 'OVERLAY' ELSE 'ADJACENT' END)
        )::text
   FROM road_polygons p
-  LEFT JOIN road_centerlines c ON c.match_key = p.match_key
  WHERE p.is_target
    AND ST_Intersects(p.geom, ST_MakeEnvelope(?, ?, ?, ?, 4326));
 ```
@@ -345,7 +351,7 @@ SELECT json_build_object(
 ### `GET /api/centerlines`
 
 같은 BBOX 파라미터로 **도로구간(선)** 을 GeoJSON `FeatureCollection` 으로 반환합니다.
-속성은 `roadName`, `districtName`, `matchKey` 입니다. 참고 레이어이므로 읽기 전용입니다.
+속성은 `roadName`, `districtName`, `roadType`, `roadNo` 입니다. 참고 레이어이므로 읽기 전용입니다.
 
 ### `GET /api/health`
 
