@@ -6,7 +6,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | 문서명 | 유스케이스 명세서 |
-| 버전 | v1.4 |
+| 버전 | v1.5 |
 | 작성일 | 2026-11-29 |
 | 관련 문서 | [요구사항 명세서](SPEC.md) · [ER 다이어그램](ERD.md) |
 | 상세 명세 대상 | UC-01 ~ UC-05 (UC-06 ~ UC-09은 7장 요약) |
@@ -202,19 +202,21 @@ flowchart TD
             'id', p.id,
             'geometry', ST_AsGeoJSON(p.geom)::json,
             'properties', json_build_object(
-              'roadName', p.road_name, 'districtName', p.district_name,
-              'assignedWorker', p.assigned_worker,
-              'walk', p.walk, 'isTarget', p.is_target,
-              'roadType', p.road_type, 'roadNo', p.road_no,
-              'overlapType', p.overlap_type,
-              'relationHint', CASE WHEN EXISTS (
+              'sig_cd', p.sig_cd, 'rw_sn', p.rw_sn,
+              'rds_man_no', p.rds_man_no, 'roa_cls_se', p.roa_cls_se,
+              'rn', p.rn, 'district_name', p.district_name,
+              'assigned_worker', p.assigned_worker,
+              'walk', p.walk, 'is_target', p.is_target,
+              'overlap_type', p.overlap_type,
+              'relation_hint', CASE WHEN EXISTS (
                                     SELECT 1 FROM road_centerlines c
-                                     WHERE c.road_type = p.road_type
-                                       AND c.road_no  = p.road_no
+                                     WHERE c.sig_cd     = p.sig_cd
+                                       AND c.rds_man_no = p.rds_man_no
+                                       AND c.roa_cls_se = p.roa_cls_se
                                        AND ST_Contains(p.geom, c.geom)
                                  ) THEN 'OVERLAY'
                                  ELSE 'ADJACENT' END,
-              'version', p.version, 'updatedAt', p.updated_at))
+              'version', p.version, 'updated_at', p.updated_at))
      FROM road_polygons p
     WHERE p.is_target
       AND ST_Intersects(p.geom, ST_MakeEnvelope(?, ?, ?, ?, 4326))
@@ -231,8 +233,8 @@ flowchart TD
 - **A1. 파라미터 없이 호출** → 서버가 서대문구 기본 영역을 사용한다. (`curl http://localhost:8080/api/roads`)
 - **A2. `minLon > maxLon`처럼 값이 뒤집힘** → `Math.min`/`Math.max`로 바로잡아 조회한다. 오류로 처리하지 않는다.
 - **A3. 넓은 지역을 빠르게 훑고 싶음** → 레이어 패널에서 GeoServer WMS 체크박스를 켜 타일 캐시 레이어를 겹쳐 본다. WMS가 실패해도 편집 레이어는 그대로 동작한다.
-- **A4. 면을 클릭** → 팝업에 도로명·행정구역·담당자·상태·정비대상 여부·도로 종류·도로 고유 번호·작업자가 고른 관계·시스템 참고 결과·수정 횟수가 표시된다(조회 전용).
-- **A5. 도로구간(선)을 클릭** → 팝업에 도로명·행정구역·도로 종류·`road_no`가 표시된다.
+- **A4. 면을 클릭** → 팝업에 `SIG_CD`·`RW_SN`·`RDS_MAN_NO`·`ROA_CLS_SE`(도로위계기능구분)·`RN`(도로명)·행정구역·담당자·상태·정비대상 여부·`OPE_MAN_ID`·`OPERT_DE`(작업 정보)·작업자가 고른 관계·시스템 참고 결과·수정 횟수가 표시된다(조회 전용).
+- **A5. 도로구간(선)을 클릭** → 팝업에 `SIG_CD`·`RDS_MAN_NO`·`RN`·`RN_CD`·`ENG_RN`·`ROA_CLS_SE`·`RDS_DPN_SE`·`RBP_CN`·`REP_CN`·`ROAD_BT`·`ROAD_LT` 등 표준 속성이 표시된다.
 - **A6. 면 반투명 옵션을 켬** → 면 채움이 0.35로 낮아져 아래 항공사진·일반지도가 비친다.
 
 **예외 흐름**
@@ -331,7 +333,7 @@ sequenceDiagram
 
 **사후조건**
 - `road_polygons`의 `geom`, `version`(+1), `updated_at`이 갱신된다.
-- (Step 1부터) 면과 같은 도로 속성(`road_type`·`road_no`)의 도로구간(선) 정보가 팝업·상세 패널에 함께 표시된다(FR-10).
+- (Step 1부터) 면과 같은 도로구간 식별자(`sig_cd`·`rds_man_no`·`roa_cls_se`)의 도로구간(선) 정보가 팝업·상세 패널에 함께 표시된다(FR-10).
 - 실패한 경우 형상·버전이 변경 전과 같다.
 
 ---
@@ -357,7 +359,7 @@ sequenceDiagram
 6. 두 조각 각각에 대해 자기교차 검사(`ST_IsValid`)를 수행한다.
 7. 트랜잭션을 연다.
    - 기존 면(A): `geom`을 한쪽 조각으로 갱신, `version+1`, `updated_at` 갱신.
-   - 새 면(B): 같은 `road_name`·`district_name`·`assigned_worker`·`road_type`·`road_no`로 INSERT, `walk = 0`, `version = 0`.
+   - 새 면(B): 같은 `sig_cd`·`rds_man_no`·`roa_cls_se`·`rn`·`district_name`·`assigned_worker`로 INSERT, `walk = 0`, `version = 0`.
 8. 커밋하고 두 면의 id·version을 반환한다.
 9. 화면이 두 면을 다시 그리고 새 면을 선택 상태로 둔다.
 
@@ -397,7 +399,7 @@ sequenceDiagram
 **주 흐름**
 
 1. 검수자가 완료된 면 목록(또는 지도)에서 면을 선택한다.
-2. 검수 화면이 선택한 면의 속성(도로명·행정구역·담당자·상태·최종 수정 시각)과 도로구간 관계(`road_type`·`road_no`·`overlap_type`·`relationHint`)를 상세 패널에 보여 준다.
+2. 검수 화면이 선택한 면의 속성(`SIG_CD`·`RW_SN`·`RDS_MAN_NO`·`ROA_CLS_SE`·`RN`·행정구역·담당자·상태·최종 수정 시각)과 도로구간 관계(`overlap_type`·`relation_hint`)를 상세 패널에 보여 준다.
 3. 레이어 패널에서 **항공사진**과 **도로구간(선)** 을 켜고, 면 반투명 옵션을 켜서 실제 도로 경계와 겹쳐 본다.
 4. 확대·이동하며 실제 도로 경계와 면의 경계가 맞는지, 상태가 완료로 맞는지, 도로구간 관계가 타당한지 확인한다.
 5. 판정한다.
@@ -475,7 +477,7 @@ sequenceDiagram
 | UC-06 | 레이어 패널 표시 제어 (ON/OFF) | 왼쪽 레이어 패널에 레이어를 쌓인 순서대로 나열하고, 체크박스로 각 레이어를 켜고 끈다. 기본 구성은 OSM 일반지도·GeoServer WMS 참고 레이어·도로구간(선)·실폭도로(면) 편집 레이어이고, Step 3에서 VWorld 일반지도·항공사진이 더해진다. 면 채움은 기본 불투명이고, 필요할 때 **면 반투명** 옵션으로 배경이 비치게 한다. 레이어 하나가 실패해도 그 레이어만 비고 나머지는 동작하며, 체크 상태는 브라우저에 기억된다. 추후 연속지적도 등 공공 API 레이어를 같은 목록에 추가한다. | Step 1(OSM·WMS·선) / Step 3(VWorld) |
 | UC-07 | 로그인 및 권한 확인 | 아이디·비밀번호로 로그인하면 역할(`ROLE_WORKER`/`ROLE_REVIEWER`)이 세션에 담긴다. 이후 모든 API 요청은 세션의 사용자로 처리되고 작업자 이름은 요청 본문이 아니라 세션에서 온다. | Step 3 |
 | UC-08 | 상태별 필터·진행률 | 미완료·완료 체크박스로 면을 걸러 본다. 구역 단위로 "전체 N건 / 완료 M건 / 진행률 %"를 표시하고, 범례 옆에 상태별 건수를 보여 준다. | Step 2 |
-| UC-09 | 실폭도로–도로구간 관계 표시·선택 | 실폭도로(면)가 도로구간(선)의 도로 종류(`road_type`, 1~4)·도로 고유 번호(`road_no`)를 물려받아 짝을 이룬다. 시스템은 같은 도로 속성의 선에 `ST_Contains(면, 선)`을 물어 **중첩**(선이 면 안에 포함) 또는 **인접**(같은 도로의 선이 없거나 끝부분이 면 밖으로 벗어남)을 참고로 보여 줄 뿐이고, 면을 저장할 때 자동으로 값을 정해 덮어쓰지 않는다. **작업자가 팝업·상세 패널에서 중첩/인접을 직접 골라** `overlap_type`에 남긴다. 참고 결과와 작업자 선택이 다르면 두 값을 함께 표시한다. 도로구간(선) 레이어는 레이어 패널에서 참고 레이어로 켜 겹쳐 본다. 관계 계산은 형상을 바꾸지 않는 읽기 전용이다. | Step 1(표시) / Step 2(선택) |
+| UC-09 | 실폭도로–도로구간 관계 표시·선택 | 실폭도로(면)가 도로구간(선)의 시군구코드(`sig_cd`)·도로구간일련번호(`rds_man_no`)·도로위계기능구분(`roa_cls_se`)을 물려받아 짝을 이룬다. 시스템은 같은 세 값의 선에 `ST_Contains(면, 선)`을 물어 **중첩**(선이 면 안에 포함) 또는 **인접**(같은 식별자의 선이 없거나 끝부분이 면 밖으로 벗어남)을 참고로 보여 줄 뿐이고, 면을 저장할 때 자동으로 값을 정해 덮어쓰지 않는다. **작업자가 팝업·상세 패널에서 중첩/인접을 직접 골라** `overlap_type`에 남긴다. 참고 결과와 작업자 선택이 다르면 두 값을 함께 표시한다. 도로구간(선) 레이어는 레이어 패널에서 참고 레이어로 켜 겹쳐 본다. 관계 계산은 형상을 바꾸지 않는 읽기 전용이다. | Step 1(표시) / Step 2(선택) |
 
 ---
 
@@ -497,6 +499,7 @@ sequenceDiagram
 
 | 버전 | 날짜 | 변경 내용 |
 | --- | --- | --- |
+| v1.5 | 2026-11-29 | 두 테이블을 행안부 전자지도 표준 컬럼 구조로 통일(`sig_cd`·`rw_sn`·`rds_man_no`·`roa_cls_se`·`rn` 등). UC-01 조회 SQL·팝업 속성·UC-09 짝 기준을 `sig_cd`·`rds_man_no`·`roa_cls_se`로 변경 |
 | v1.4 | 2026-11-29 | 정비 대상을 실폭도로(면, `Polygon`)로 단순화하고 도로구간(선)을 `road_centerlines`로 분리. 상태를 `walk`(0/1)로 정리하고 상태 색상 지정 반영. 저장 검사를 자기교차로 축소. 편집 도구를 툴바 버튼 방식으로 통일. UC-09를 시스템 참고 + 작업자 선택으로 재정의 |
 | v1.3 | 2026-11-28 | 수정 이력 개념을 두지 않는 구조로 정리. UC-04를 **항공사진 대조 검수**로 재정의 |
 | v1.2 | 2026-11-28 | 액터를 작업자·검수자·외부 지도 소스로 정리. UC-09 실폭도로–도로구간 관계 추가 |

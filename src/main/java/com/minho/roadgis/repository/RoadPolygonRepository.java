@@ -11,6 +11,8 @@ import java.util.List;
  * Hibernate Spatial(ORM) 대신 JdbcTemplate + PostGIS SQL을 그대로 씁니다.
  *  · 도형은 DB 안에서만 다루고, 밖으로는 GeoJSON 문자열로 내보냅니다.
  *  · 그래서 자바 쪽에 공간 라이브러리 의존성이 전혀 없고, SQL만 읽으면 동작이 보입니다.
+ *  · 컬럼명은 행안부 도로명주소 전자지도 표준을 그대로 씁니다(sig_cd, rw_sn, rds_man_no, roa_cls_se, rn ...).
+ *    GeoJSON properties 키도 같은 이름이라 DB·API·화면이 한 이름으로 이어집니다.
  */
 @Repository
 public class RoadPolygonRepository {
@@ -29,11 +31,10 @@ public class RoadPolygonRepository {
      *     → "화면 사각형과 만나는 면만" 가져옵니다. GiST 인덱스(idx_road_polygons_geom)를 탑니다.
      *  2) is_target = true
      *     → 시·구 전체 도로 중 정비대상으로 표시된 면만 내려줍니다.
-     *  3) 같은 도로 속성(road_type, road_no)인 도로구간(선)으로 참고 결과(relationHint)를 계산합니다.
-     *     선이 면 안에 들어 있으면 'OVERLAY'(중첩), 같은 도로의 선이 없거나 끝이 면 밖으로 벗어나면 'ADJACENT'(인접).
+     *  3) 같은 (sig_cd, rds_man_no, roa_cls_se)인 도로구간(선)으로 참고 결과(relation_hint)를 계산합니다.
+     *     선이 면 안에 들어 있으면 'OVERLAY'(중첩), 짝이 되는 선이 없거나 끝이 면 밖으로 벗어나면 'ADJACENT'(인접).
      *     이 값은 작업자에게 보여 주는 참고일 뿐이고, 작업자가 고른 값(overlap_type)을 덮어쓰지 않습니다.
-     *     한 도로에 선이 여러 개(중앙분리대를 둔 북측·남측 차도)일 수 있으므로 JOIN 대신 EXISTS로 물어,
-     *     면 한 건이 선 개수만큼 중복 행으로 나오지 않게 합니다.
+     *     JOIN 대신 EXISTS로 물어, 면 한 건이 선 개수만큼 중복 행으로 나오지 않게 합니다.
      *
      * 한 행이 Feature 하나(json 문자열)로 나오도록 DB에서 json_build_object로 조립한 뒤,
      * 자바에서는 쉼표로 이어 FeatureCollection으로 감싸기만 합니다.
@@ -44,25 +45,30 @@ public class RoadPolygonRepository {
                        'id',         p.id,
                        'geometry',   ST_AsGeoJSON(p.geom)::json,
                        'properties', json_build_object(
-                                         'id',             p.id,
-                                         'roadName',       p.road_name,
-                                         'districtName',   p.district_name,
-                                         'assignedWorker', p.assigned_worker,
-                                         'walk',           p.walk,
-                                         'isTarget',       p.is_target,
-                                         'roadType',       p.road_type,
-                                         'roadNo',         p.road_no,
-                                         'overlapType',    p.overlap_type,
-                                         'relationHint',   CASE WHEN EXISTS (
+                                         'id',              p.id,
+                                         'sig_cd',          p.sig_cd,
+                                         'rw_sn',           p.rw_sn,
+                                         'rds_man_no',      p.rds_man_no,
+                                         'roa_cls_se',      p.roa_cls_se,
+                                         'rn',              p.rn,
+                                         'ope_man_id',      p.ope_man_id,
+                                         'opert_de',        p.opert_de,
+                                         'district_name',   p.district_name,
+                                         'assigned_worker', p.assigned_worker,
+                                         'walk',            p.walk,
+                                         'is_target',       p.is_target,
+                                         'overlap_type',    p.overlap_type,
+                                         'relation_hint',   CASE WHEN EXISTS (
                                                                    SELECT 1
                                                                      FROM road_centerlines c
-                                                                    WHERE c.road_type = p.road_type
-                                                                      AND c.road_no  = p.road_no
+                                                                    WHERE c.sig_cd     = p.sig_cd
+                                                                      AND c.rds_man_no = p.rds_man_no
+                                                                      AND c.roa_cls_se = p.roa_cls_se
                                                                       AND ST_Contains(p.geom, c.geom)
                                                                ) THEN 'OVERLAY'
                                                                ELSE 'ADJACENT' END,
-                                         'version',        p.version,
-                                         'updatedAt',      p.updated_at
+                                         'version',         p.version,
+                                         'updated_at',      p.updated_at
                                      )
                    )::text AS feature
               FROM road_polygons p
@@ -78,11 +84,26 @@ public class RoadPolygonRepository {
                        'id',         id,
                        'geometry',   ST_AsGeoJSON(geom)::json,
                        'properties', json_build_object(
-                                         'id',           id,
-                                         'roadName',     road_name,
-                                         'districtName', district_name,
-                                         'roadType',     road_type,
-                                         'roadNo',       road_no
+                                         'id',          id,
+                                         'sig_cd',      sig_cd,
+                                         'rds_man_no',  rds_man_no,
+                                         'rn',          rn,
+                                         'rn_cd',       rn_cd,
+                                         'eng_rn',      eng_rn,
+                                         'ntfc_de',     ntfc_de,
+                                         'wdr_rd_cd',   wdr_rd_cd,
+                                         'roa_cls_se',  roa_cls_se,
+                                         'rds_dpn_se',  rds_dpn_se,
+                                         'rbp_cn',      rbp_cn,
+                                         'rep_cn',      rep_cn,
+                                         'road_bt',     road_bt,
+                                         'road_lt',     road_lt,
+                                         'bsi_int',     bsi_int,
+                                         'ope_man_id',  ope_man_id,
+                                         'opert_de',    opert_de,
+                                         'input_mthd',  input_mthd,
+                                         'crsrd_cnt',   crsrd_cnt,
+                                         'issu_yn',     issu_yn
                                      )
                    )::text AS feature
               FROM road_centerlines

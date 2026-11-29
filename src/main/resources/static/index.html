@@ -145,6 +145,7 @@
         }
 
         #popup dt { color: #757575; }
+        #popup dt .col { color: #b0bec5; font-size: 10px; margin-left: 3px; }
         #popup dd { margin: 0; }
 
         #popup .close {
@@ -260,12 +261,21 @@ const RELATION_LABELS = {
     ADJACENT: '인접'
 };
 
-// 도로 종류 1~4 (숫자가 클수록 좁은 길)
-const ROAD_TYPE_LABELS = {
-    1: '대로',
-    2: '중로',
-    3: '소로',
-    4: '골목길'
+// 도로위계기능구분 ROA_CLS_SE — 행안부 전자지도 표준 코드
+const ROA_CLS_LABELS = {
+    '00': '고속도로',
+    '01': '주간선도로',
+    '02': '보조간선도로',
+    '03': '집산도로',
+    '04': '소로',
+    '05': '골목길'
+};
+
+// 도로구간종속구분 RDS_DPN_SE
+const RDS_DPN_LABELS = {
+    '0': '주도로',
+    '1': '1차종속',
+    '2': '2차종속'
 };
 
 // 면 채움 진하기. 기본은 불투명이고, "면 반투명"을 켜면 배경이 비친다.
@@ -285,11 +295,26 @@ function relationText(value) {
     return RELATION_LABELS[value] || value;
 }
 
-/** 도로 종류(1~4)를 "2 (중로)"처럼 사람이 읽는 말로. 속성 일치 전에는 미지정 */
-function roadTypeText(value) {
-    const type = Number(value);
-    if (!type) return '미지정';
-    return type + ' (' + (ROAD_TYPE_LABELS[type] || '기타') + ')';
+/** 코드값을 "02 (보조간선도로)"처럼 사람이 읽는 말로. 값이 없으면 미지정 */
+function codeText(value, labels) {
+    if (value === null || value === undefined || value === '') return '미지정';
+    const code = String(value);
+    return labels[code] ? code + ' (' + labels[code] + ')' : code;
+}
+
+/** 작업일시 YYYYMMDDHH24MISS → "2026-11-29 19:00" */
+function opertDeText(value) {
+    const s = value === null || value === undefined ? '' : String(value);
+    if (s.length < 12) return '-';
+    return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) +
+        ' ' + s.slice(8, 10) + ':' + s.slice(10, 12);
+}
+
+/** 도로폭·도로길이 같은 수치(m)를 "40.00 m"로 */
+function meterText(value) {
+    if (value === null || value === undefined || value === '') return '-';
+    const n = Number(value);
+    return isNaN(n) ? String(value) : n.toFixed(2) + ' m';
 }
 
 /** 피처의 walk 값에 따라 면 스타일을 만든다. */
@@ -547,35 +572,54 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;');
 }
 
-function popupRow(term, value) {
-    return '<dt>' + term + '</dt><dd>' + value + '</dd>';
+function popupRow(term, value, column) {
+    const label = column ? term + ' <span class="col">' + column + '</span>' : term;
+    return '<dt>' + label + '</dt><dd>' + value + '</dd>';
+}
+
+/** OPE_MAN_ID · OPERT_DE 한 줄 표시 */
+function workInfoText(feature) {
+    const who = feature.get('ope_man_id');
+    const when = opertDeText(feature.get('opert_de'));
+    if (!who && when === '-') return '-';
+    return escapeHtml(who || '-') + ' · ' + when;
 }
 
 function showPolygonPopup(feature) {
     const walk = Number(feature.get('walk')) === 1 ? 1 : 0;
     const color = STATE_COLORS[walk] || '#9e9e9e';
-    const picked = feature.get('overlapType');
+    const picked = feature.get('overlap_type');
 
-    popupTitleEl.textContent = feature.get('roadName') || '(도로명 없음)';
+    popupTitleEl.textContent = feature.get('rn') || '(도로명 없음)';
     popupBodyEl.innerHTML =
+        popupRow('시군구코드', escapeHtml(feature.get('sig_cd')), 'SIG_CD') +
+        popupRow('실폭도로일련번호', escapeHtml(feature.get('rw_sn')), 'RW_SN') +
+        popupRow('도로구간일련번호', escapeHtml(feature.get('rds_man_no')), 'RDS_MAN_NO') +
+        popupRow('도로위계기능구분', codeText(feature.get('roa_cls_se'), ROA_CLS_LABELS), 'ROA_CLS_SE') +
         popupRow('상태', '<span class="badge" style="background: ' + color + '">' + STATE_LABELS[walk] + '</span>') +
-        popupRow('담당자', escapeHtml(feature.get('assignedWorker') || '미배정')) +
-        popupRow('행정구역', escapeHtml(feature.get('districtName'))) +
-        popupRow('정비대상', feature.get('isTarget') ? '대상' : '대상 외') +
-        popupRow('도로 종류', roadTypeText(feature.get('roadType'))) +
-        popupRow('도로 고유 번호', escapeHtml(feature.get('roadNo') || '미지정')) +
+        popupRow('담당자', escapeHtml(feature.get('assigned_worker') || '미배정')) +
+        popupRow('행정구역', escapeHtml(feature.get('district_name'))) +
+        popupRow('정비대상', feature.get('is_target') ? '대상' : '대상 외') +
         popupRow('작업자 선택', picked ? relationText(picked) : '미선택') +
-        popupRow('시스템 참고', relationText(feature.get('relationHint'))) +
+        popupRow('시스템 참고', relationText(feature.get('relation_hint'))) +
+        popupRow('작업 정보', workInfoText(feature), 'OPE_MAN_ID·OPERT_DE') +
         popupRow('수정 횟수', 'v' + (Number(feature.get('version')) || 0));
 }
 
 function showCenterlinePopup(feature) {
-    popupTitleEl.textContent = (feature.get('roadName') || '(도로명 없음)') + ' · 도로구간(선)';
+    popupTitleEl.textContent = (feature.get('rn') || '(도로명 없음)') + ' · 도로구간(선)';
     popupBodyEl.innerHTML =
-        popupRow('구분', '도로구간(선)') +
-        popupRow('행정구역', escapeHtml(feature.get('districtName'))) +
-        popupRow('도로 종류', roadTypeText(feature.get('roadType'))) +
-        popupRow('도로 고유 번호', escapeHtml(feature.get('roadNo') || '미지정'));
+        popupRow('시군구코드', escapeHtml(feature.get('sig_cd')), 'SIG_CD') +
+        popupRow('도로구간일련번호', escapeHtml(feature.get('rds_man_no')), 'RDS_MAN_NO') +
+        popupRow('도로명코드', escapeHtml(feature.get('rn_cd')), 'RN_CD') +
+        popupRow('영문도로명', escapeHtml(feature.get('eng_rn')), 'ENG_RN') +
+        popupRow('도로위계기능구분', codeText(feature.get('roa_cls_se'), ROA_CLS_LABELS), 'ROA_CLS_SE') +
+        popupRow('도로구간종속구분', codeText(feature.get('rds_dpn_se'), RDS_DPN_LABELS), 'RDS_DPN_SE') +
+        popupRow('기점', escapeHtml(feature.get('rbp_cn')), 'RBP_CN') +
+        popupRow('종점', escapeHtml(feature.get('rep_cn')), 'REP_CN') +
+        popupRow('도로폭', meterText(feature.get('road_bt')), 'ROAD_BT') +
+        popupRow('도로길이', meterText(feature.get('road_lt')), 'ROAD_LT') +
+        popupRow('작업 정보', workInfoText(feature), 'OPE_MAN_ID·OPERT_DE');
 }
 
 document.getElementById('popupClose').addEventListener('click', hidePopup);
