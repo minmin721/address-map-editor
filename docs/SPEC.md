@@ -475,7 +475,7 @@ stateDiagram-v2
 | **중첩 (OVERLAY)** | 도로구간(선)이 실폭도로(면) **안에 포함**됨 | `ST_Contains(면, 선)` = true → `OVERLAY` |
 | **인접 (ADJACENT)** | 선이 면 안에 없음, 또는 **선의 끝부분이 면 밖으로 벗어남**, 또는 짝이 되는 선이 없음 | `ST_Contains` = false → `ADJACENT` |
 
-- 참고 결과는 조회 SQL에서 `sig_cd`·`rds_man_no`·`roa_cls_se`가 같은 선을 대상으로 `EXISTS`와 `ST_Contains`로 계산해 `relation_hint`로 내려 줍니다. 별도 판정 테이블이나 저장값이 아닙니다. 선이 여럿인 도로에서도 면이 중복 행으로 나오지 않도록 `JOIN` 대신 조건 질의를 씁니다.
+- 참고 결과는 조회 SQL에서 `sig_cd`·`rds_man_no`·`roa_cls_se`가 같은 선을 대상으로 `EXISTS`와 `ST_Contains`로 계산해 `relation_hint`로 내려 줍니다. 별도 판정 테이블이나 저장값이 아닙니다. `JOIN`이 아니라 `EXISTS` 조건 질의로 판정합니다.
 - 두 값의 거리는 `ST_Distance(면.geom::geography, 선.geom::geography)`로 미터 단위로 계산하며, 참고 안내에 함께 쓸 수 있습니다.
 - 후보 선은 `sig_cd`·`rds_man_no`로 찾고(`idx_road_centerlines_road`), 형상 조건은 `geom`의 **GiST 인덱스**를 사용합니다.
 
